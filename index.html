@@ -2,6 +2,43 @@
 <html>
   <head>
     <title>B4GS PARKOUR TESTTTTTTTTTTTTTT</title>
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <script>
+      AFRAME.registerComponent("jump", {
+        init() {
+          this.velocity = 0;
+          this.gravity = 18;
+          this.jumpHeight = 1.2;
+          this.onKeyDown = (event) => {
+            if (
+              event.code === "Space" &&
+              this.el.object3D.position.y <= 0
+            ) {
+              event.preventDefault();
+              this.velocity = Math.sqrt(2 * this.gravity * this.jumpHeight);
+            }
+          };
+          window.addEventListener("keydown", this.onKeyDown);
+        },
+
+        tick(time, delta) {
+          if (this.velocity === 0) return;
+
+          const position = this.el.object3D.position;
+          position.y += this.velocity * (delta / 1000);
+          this.velocity -= this.gravity * (delta / 1000);
+
+          if (position.y <= 0) {
+            position.y = 0;
+            this.velocity = 0;
+          }
+        },
+
+        remove() {
+          window.removeEventListener("keydown", this.onKeyDown);
+        },
+      });
+    </script>
   </head>
   <body>
     <a-scene>
