@@ -1,54 +1,127 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title>B4GS PARKOUR TESTTTTTTTTTTTTTT</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Parkour Test</title>
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@c-frame/aframe-physics-system@4.2.4/dist/aframe-physics-system.min.js"></script>
     <script>
-      AFRAME.registerComponent("jump", {
+      AFRAME.registerComponent("gltf-static-body", {
         init() {
-          this.velocity = 0;
-          this.gravity = 18;
-          this.jumpHeight = 1.2;
-          this.onKeyDown = (event) => {
-            if (
-              event.code === "Space" &&
-              this.el.object3D.position.y <= 0
-            ) {
-              event.preventDefault();
-              this.velocity = Math.sqrt(2 * this.gravity * this.jumpHeight);
-            }
+          this.onModelLoaded = () => {
+            this.el.setAttribute("static-body", "shape: mesh");
           };
-          window.addEventListener("keydown", this.onKeyDown);
+          this.el.addEventListener("model-loaded", this.onModelLoaded);
         },
 
-        tick(time, delta) {
-          if (this.velocity === 0) return;
+        remove() {
+          this.el.removeEventListener("model-loaded", this.onModelLoaded);
+        },
+      });
 
-          const position = this.el.object3D.position;
-          position.y += this.velocity * (delta / 1000);
-          this.velocity -= this.gravity * (delta / 1000);
+      AFRAME.registerComponent("player-controller", {
+        init() {
+          this.keys = new Set();
+          this.speed = 6;
+          this.jumpSpeed = 6.5;
+          this.lastGroundContact = -Infinity;
+          this.onKeyDown = (event) => {
+            if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
+              event.preventDefault();
+            }
+            if (event.code === "Space" && !event.repeat) this.jump();
+            this.keys.add(event.code);
+          };
+          this.onKeyUp = (event) => this.keys.delete(event.code);
+          this.onCollision = (event) => {
+            const normalY = Math.abs(event.detail?.contact?.ni?.y ?? 0);
+            if (normalY > 0.5 && this.el.body?.velocity.y <= 0.1) {
+              this.lastGroundContact = performance.now();
+            }
+          };
+          this.onBodyLoaded = () => {
+            const body = this.el.body;
+            if (!body) return;
+            body.fixedRotation = true;
+            body.updateMassProperties();
+          };
 
-          if (position.y <= 0) {
-            position.y = 0;
-            this.velocity = 0;
-          }
+          window.addEventListener("keydown", this.onKeyDown);
+          window.addEventListener("keyup", this.onKeyUp);
+          this.el.addEventListener("collide", this.onCollision);
+          this.el.addEventListener("body-loaded", this.onBodyLoaded);
+          this.onBodyLoaded();
+        },
+
+        jump() {
+          const body = this.el.body;
+          if (!body || performance.now() - this.lastGroundContact > 150) return;
+          body.velocity.y = this.jumpSpeed;
+          body.wakeUp();
+          this.lastGroundContact = -Infinity;
+        },
+
+        tick() {
+          const body = this.el.body;
+          if (!body) return;
+
+          const camera = this.el.querySelector("[camera]");
+          const yaw = camera ? camera.object3D.rotation.y : 0;
+          let forward = 0;
+          let strafe = 0;
+          if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) forward += 1;
+          if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) forward -= 1;
+          if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) strafe += 1;
+          if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) strafe -= 1;
+
+          const length = Math.hypot(forward, strafe) || 1;
+          forward /= length;
+          strafe /= length;
+          body.velocity.x = (Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * this.speed;
+          body.velocity.z = (-Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * this.speed;
         },
 
         remove() {
           window.removeEventListener("keydown", this.onKeyDown);
+          window.removeEventListener("keyup", this.onKeyUp);
+          this.el.removeEventListener("collide", this.onCollision);
+          this.el.removeEventListener("body-loaded", this.onBodyLoaded);
         },
       });
     </script>
   </head>
   <body>
-    <a-scene physics="driver: local;">
+    <a-scene physics="driver: local; debug: false">
       <a-sky color="cyan"></a-sky>
-      <a-plane position="0 0 0" rotation="-90 0 0" width="1000" height="1000" color="green"></a-plane>
-      <a-entity gltf-model="./Parkour1.glb" position="0 0 0" static body></a-entity>
-      <a entity jump>
-      <a-camera static body></a-camera>  
-      </a entity>
+      <a-plane
+        position="0 0 0"
+        rotation="-90 0 0"
+        width="1000"
+        height="1000"
+        color="green"
+        static-body
+      ></a-plane>
+      <a-entity
+        gltf-model="./Parkour1.glb"
+        position="0 0 0"
+        gltf-static-body
+      ></a-entity>
+      <a-box
+        id="player"
+        position="0 0.8 0"
+        width="0.6"
+        height="1.6"
+        depth="0.6"
+        material="transparent: true; opacity: 0; depthWrite: false"
+        dynamic-body="shape: box; mass: 1; linearDamping: 0.9; angularDamping: 1"
+        player-controller
+      >
+        <a-camera
+          position="0 0.8 0"
+          wasd-controls="enabled: false"
+        ></a-camera>
+      </a-box>
     </a-scene>
   </body>
 </html>
