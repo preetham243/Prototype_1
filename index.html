@@ -3,6 +3,7 @@
   <head>
     <title>B4GS PARKOUR TESTTTTTTTTTTTTTT</title>
     <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@c-frame/aframe-physics-system@4.2.4/dist/aframe-physics-system.min.js"></script>
     <script>
       AFRAME.registerComponent("jump", {
         init() {
@@ -41,10 +42,13 @@
     </script>
   </head>
   <body>
-    <a-scene>
+    <a-scene physics="driver: local;">
       <a-sky color="cyan"></a-sky>
       <a-plane position="0 0 0" rotation="-90 0 0" width="1000" height="1000" color="green"></a-plane>
-      <a-entity gltf-model="./Parkour1.glb" position="0 0 -5"></a-entity>
+      <a-entity gltf-model="./Parkour1.glb" position="0 0 0" static body></a-entity>
+      <a entity jump>
+      <a-camera static body></a-camera>  
+      </a entity>
     </a-scene>
   </body>
 </html>
